@@ -5,7 +5,9 @@
 ## 1. מפת המערכת
 | רכיב | איפה | הערות |
 |---|---|---|
-| דף נחיתה + CRM (`/admin`) | Cloudflare Workers (static assets), Worker `coral-cohen-sleep` | חשבון Cloudflare של בעל הפרויקט |
+| דף נחיתה + CRM (`/admin`) | Cloudflare Workers (static assets + קוד ב-`site/worker/index.ts` רק ל-`/api/*`), Worker `coral-cohen-sleep` | חשבון Cloudflare של בעל הפרויקט |
+| שליחת שאלון | הדפדפן → `/api/submit` (אותה כתובת) → Edge Function `submit-lead`; גיבוי: ישירות לפונקציה | עוקף סינון אינטרנט שחוסם את Supabase |
+| התראה על שליחה שנכשלה | הדפדפן → `/api/report` → `client-report` → טבלת `client_reports` + מייל למנהל הטכני (פעם בשעה לכל היותר) | בלי פרטים אישיים |
 | כתובת ראשית | https://coral-cohen-sleep.coral-cohen-site.workers.dev | ‏Production |
 | תצוגה מקדימה | https://preview-coral-cohen-sleep.coral-cohen-site.workers.dev | ‏`noindex` אוטומטי |
 | בסיס נתונים + Auth + Functions | Supabase, ארגון "Coral Cohen", פרויקט `coral-cohen-crm` (`fvkeawbtwbqcvtbqjwem`), פרנקפורט, Free | פרטים: `supabase/README.md` |
@@ -42,6 +44,7 @@ npx wrangler deploy                                     # Production — רק ב
 | `VAPID_*` | Supabase secrets + מפתח ציבורי ב-`site/src/admin/lib/config.ts` | החלפה מנתקת את כל המכשירים הרשומים — צריך להפעיל התראות מחדש |
 | `DIGEST_KEY` | Supabase secrets + Vault `digest_key` | ליצור ערך חדש ולעדכן בשניהם |
 | `IP_HASH_SALT` | Supabase secrets | לא חובה |
+| `PROXY_KEY` | Supabase secrets **וגם** סוד של ה-Worker (`npx wrangler versions secret put PROXY_KEY`) | ליצור ערך חדש, לעדכן בשניהם (קודם Supabase), ואז להעלות גרסה |
 | מפתח Supabase PAT (לסשנים של Claude) | הגדרות הסביבה ב-claude.ai (Network secrets) | נדרש לסיכום השבועי של העוזרת; רוטציה: ליצור מפתח חדש ב-Supabase ולהחליף בהגדרות הסביבה |
 
 ## 5. גיבויים ושמירת מידע

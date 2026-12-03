@@ -54,3 +54,8 @@ Signup disabled · TOTP MFA enabled · password ≥ 12 chars with lower/upper/di
 - `assistant_profile` — one row per user (`profile`, `snapshots` jsonb), own rows only (tech_admin can read).
 - E2E: `tests/e2e/assistant.cjs` (synthetic owner + lead, deleted at the end).
 - Weekly summary (migration 0014): `private.assistant_weekly_report(days)` → jsonb with per-pilot-user counts (this week vs previous), fixes/questions by topic, repeat questions, unanswered questions (exact wording), tours, tips, current profile and last snapshot. `private.assistant_save_snapshot(user, jsonb)` appends a weekly snapshot (keeps 52). Both are callable only through the Management API (postgres); a scheduled Claude session runs them every Friday 12:43 Israel time.
+
+## Questionnaire delivery (migration 0015)
+- The site posts to its own `/api/submit` (Cloudflare Worker, `site/worker/index.ts`), which relays to `submit-lead` with `x-proxy-key` (= `PROXY_KEY`, set in both Supabase secrets and the Worker) and the visitor IP in `x-client-ip` (trusted only with the key, so the per-visitor rate limit still works). If the relay fails, the browser calls the function directly.
+- On any non-field failure the form shows a WhatsApp button (name + phone only) and sends a beacon to `/api/report` → `client-report` (`verify_jwt=false`, key-protected) → `public.client_reports` (no personal data; staff read-only; purged after 12 months) + an email to the tech admin at most once an hour.
+- E2E: `tests/e2e/questionnaire-delivery.cjs` (normal / Supabase blocked / everything blocked) and `tests/e2e/questionnaire-dryrun.cjs`.

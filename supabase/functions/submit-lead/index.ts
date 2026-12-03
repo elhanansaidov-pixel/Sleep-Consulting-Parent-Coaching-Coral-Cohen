@@ -23,6 +23,13 @@ const REQUIRED = ['parent_name', 'phone', 'child_age', 'full_name', ...ANSWER_FI
 
 const env = (k: string) => Deno.env.get(k) ?? '';
 
+function timingSafeEqual(a: string, b: string) {
+  if (!a || a.length !== b.length) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+
 function cors(origin: string | null): Record<string, string> {
   const ok = origin && (ALLOWED_ORIGINS.has(origin) || VERSION_PREVIEW.test(origin));
   return {
@@ -163,7 +170,11 @@ Deno.serve(async (req) => {
   // Honeypot: pretend success so bots learn nothing.
   if (typeof p.website === 'string' && p.website.trim() !== '') return json(200, { ok: true }, h);
 
-  const ip = req.headers.get('cf-connecting-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? '';
+  // Requests relayed by the site's own Worker (/api/submit) carry the visitor's real IP in x-client-ip,
+  // trusted only together with the shared PROXY_KEY. Direct calls keep using the connecting IP.
+  const viaProxy = !!env('PROXY_KEY') && timingSafeEqual(req.headers.get('x-proxy-key') ?? '', env('PROXY_KEY'));
+  const ip = (viaProxy ? req.headers.get('x-client-ip') : null)
+    ?? req.headers.get('cf-connecting-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? '';
   const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
 
   const ipHash = await sha256(env('IP_HASH_SALT') + ip);

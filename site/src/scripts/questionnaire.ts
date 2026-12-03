@@ -5,7 +5,7 @@ const MSG = {
   phone: 'נראה שמספר הטלפון לא מלא',
   email: 'כתובת הדוא״ל לא תקינה',
   consent: 'יש לאשר את ההצהרה כדי לשלוח',
-  send: 'משהו השתבש בשליחה. התשובות שמורות, נסו שוב או כתבו לי בוואטסאפ.',
+  send: 'השליחה לא עברה, כנראה בגלל בעיית חיבור או סינון אינטרנט. התשובות שמורות. אפשר לנסות שוב, או לשלוח לי את הפרטים בוואטסאפ בלחיצה אחת:',
   notConnected: 'זו גרסת תצוגה: השליחה עדיין לא מחוברת למערכת. התשובות שמורות במכשיר.',
   captcha: 'האימות האוטומטי מפני ספאם לא הושלם. המתינו רגע ונסו שוב.',
   rate: 'נשלחו מכאן כמה פניות בזמן קצר. נסו שוב בעוד שעה, או כתבו לי בוואטסאפ.',
@@ -76,6 +76,35 @@ export function initQuestionnaire() {
   const status = form.querySelector<HTMLElement>('[data-q-status]')!;
   const done = document.querySelector<HTMLElement>('[data-q-done]')!;
   const endpoint = form.dataset.endpoint ?? '';
+  // Same-origin relay first (works where content filters block the database host); direct as fallback.
+  const relay = '/api/submit';
+  const fallbackBox = form.querySelector<HTMLElement>('[data-q-fallback]');
+  const fallbackLink = form.querySelector<HTMLAnchorElement>('[data-q-fallback-link]');
+
+  /** Tell us a submission failed (no personal data). Same-origin beacon, never blocks the UI. */
+  const reportFailure = (code: string, stage: string) => {
+    try {
+      const body = JSON.stringify({ code, stage, online: navigator.onLine });
+      const ok = navigator.sendBeacon?.('/api/report', new Blob([body], { type: 'application/json' }));
+      if (!ok) fetch('/api/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true }).catch(() => {});
+    } catch { /* ignore */ }
+  };
+  const showWhatsAppFallback = () => {
+    if (!fallbackBox || !fallbackLink) return;
+    const val = (n: string) => (form.querySelector<HTMLInputElement>(`[name="${n}"]`)?.value ?? '').trim();
+    const text = `היי קורל, מילאתי את שאלון ההתאמה באתר אבל השליחה לא עברה.\nשם: ${val('parent_name')}\nטלפון: ${val('phone')}`;
+    fallbackLink.href = `https://wa.me/972544277875?text=${encodeURIComponent(text)}`;
+    fallbackBox.hidden = false;
+  };
+  /** POST to the relay; on network error or a missing/failed relay, try the function directly. */
+  const send = async (payload: Record<string, unknown>): Promise<{ res: Response; stage: string }> => {
+    const opts = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) };
+    try {
+      const res = await fetch(relay, opts);
+      if (![404, 405, 502, 503, 504].includes(res.status)) return { res, stage: 'same_origin' };
+    } catch { /* fall through to direct */ }
+    return { res: await fetch(endpoint, opts), stage: 'direct' };
+  };
   const tsBox = form.querySelector<HTMLElement>('[data-q-turnstile]');
   let tsWidget: string | null = null;
   let current = 0;
@@ -162,12 +191,12 @@ export function initQuestionnaire() {
 
     submit.disabled = true;
     submit.textContent = 'שולח…';
+    if (fallbackBox) fallbackBox.hidden = true;
+    let stage = 'same_origin';
     try {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
+      const sent = await send(payload);
+      stage = sent.stage;
+      const res = sent.res;
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         const err = new Error(body?.error ?? String(res.status));
@@ -178,8 +207,11 @@ export function initQuestionnaire() {
       done.hidden = false;
       done.focus();
     } catch (e) {
-      const code = (e as Error).message;
+      const raw = (e as Error).message;
+      const code = e instanceof TypeError ? 'network' : raw;
       status.textContent = code === 'captcha' ? MSG.captcha : code === 'rate_limited' ? MSG.rate : code === 'invalid' ? MSG.invalid : MSG.send;
+      // Anything but a fixable field error: offer WhatsApp and tell us, so no lead is lost silently.
+      if (code !== 'invalid') { showWhatsAppFallback(); reportFailure(code, stage); }
       if (tsWidget !== null) window.turnstile?.reset(tsWidget);
     } finally {
       submit.disabled = false;

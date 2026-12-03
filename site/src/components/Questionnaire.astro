@@ -77,6 +77,10 @@ const total = steps.length + 1;
           <button type="submit" class="btn" data-q-submit hidden>שליחת השאלון</button>
         </div>
         <p class="qform__status" role="alert" data-q-status></p>
+        <p class="qform__fallback" data-q-fallback hidden>
+          <a class="btn" data-q-fallback-link href="#" target="_blank" rel="noopener">שליחת הפרטים לקורל בוואטסאפ</a>
+          <span class="qfield__hint">תיפתח הודעה מוכנה עם השם והטלפון בלבד. התשובות לשאלון נשארות שמורות אצלכם.</span>
+        </p>
       </form>
 
       <div class="qdone" data-q-done hidden tabindex="-1">
@@ -131,6 +135,8 @@ const total = steps.length + 1;
   .qform__nav [data-q-next], .qform__nav [data-q-submit] { margin-inline-start: auto; }
   .qform__status { margin: 1rem 0 0; color: #a3362a; }
   .qform__status:empty { display: none; }
+  .qform__fallback { margin: 1rem 0 0; display: grid; gap: 0.5rem; justify-items: start; }
+  .qform__fallback[hidden] { display: none; }
   .qdone { text-align: center; padding: var(--space-m) 0; }
   .qdone__heart { font-size: 2.5rem; margin: 0; }
   .qdone__text { font-weight: 300; font-size: var(--step-2); max-width: 26ch; margin: 0.5rem auto 1.5rem; }
