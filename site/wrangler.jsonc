@@ -1,0 +1,18 @@
+{
+  // Static site on Cloudflare Workers. Static assets are served directly; only /api/* runs worker/index.ts
+  // (questionnaire relay + failure reports). Secret: PROXY_KEY (wrangler versions secret put PROXY_KEY).
+  // Deploy: npm run build && npx wrangler deploy   (production deploys only with owner approval)
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "coral-cohen-sleep",
+  "compatibility_date": "2026-11-17",
+  "main": "./worker/index.ts",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"],
+    "html_handling": "drop-trailing-slash",
+    "not_found_handling": "404-page"
+  },
+  "workers_dev": true,
+  "preview_urls": true
+}
