@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import A11yMenu from '../components/A11yMenu.astro';
+import { CF_BEACON_TOKEN } from '../data/analytics';
 
 interface Props {
   title: string;
@@ -65,5 +66,8 @@ const jsonLd = {
     <a class="skip-link" href="#main">דילוג לתוכן</a>
     <slot />
     <A11yMenu />
+    {CF_BEACON_TOKEN && (
+      <script is:inline defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={JSON.stringify({ token: CF_BEACON_TOKEN })}></script>
+    )}
   </body>
 </html>
